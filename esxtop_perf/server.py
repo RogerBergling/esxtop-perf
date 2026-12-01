@@ -298,6 +298,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def version_string(self) -> str:
         return self.server_version
 
+    def _remaining_request_time(self) -> float:
+        deadline = getattr(self, "_request_deadline", None)
+        if deadline is None:
+            return float(self.timeout)
+        return max(0.0, deadline - time.monotonic())
+
+    def _enforce_request_deadline(self) -> None:
+        remaining = self._remaining_request_time()
+        if remaining <= 0:
+            raise TimeoutError("request deadline exceeded")
+        try:
+            self.connection.settimeout(remaining)
+        except OSError:
+            pass
+
+    def handle_one_request(self) -> None:
+        # The socket timeout is an idle timeout per operation. Add an absolute
+        # deadline so a client that trickles one byte at a time cannot hold a
+        # worker/analysis slot forever.
+        self._request_deadline = time.monotonic() + float(self.timeout)
+        try:
+            self._enforce_request_deadline()
+        except TimeoutError:
+            self.close_connection = True
+            return
+        return super().handle_one_request()
+
     def end_headers(self) -> None:
         self.send_header("Cache-Control", NO_CACHE)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -456,6 +483,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if length is None:
             return
         try:
+            self._enforce_request_deadline()
             body = self.rfile.read(length)
             payload = json.loads(body.decode("utf-8"))
             if not isinstance(payload, dict):
@@ -528,28 +556,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _handle_analyze(self) -> None:
         if not self._upload_auth_ok():
             return
-        if not ANALYSIS_SLOTS.acquire(blocking=False):
-            maximum = config.max_concurrent_analyses()
-            self.close_connection = True
-            self._send_json(
-                {
-                    "ok": False,
-                    "code": "analysis_busy",
-                    "error": (
-                        "The analysis queue is full "
-                        f"({maximum} of {maximum} slot{'s' if maximum != 1 else ''} in use). "
-                        "The previous capture is still being processed. Retry shortly; "
-                        "raise ESXTOP_MAX_CONCURRENT_ANALYSES only if the host has enough memory."
-                    ),
-                },
-                status=429,
-                extra_headers=[("Retry-After", "5")],
-            )
-            return
-        try:
-            self._handle_analyze_unlocked()
-        finally:
-            ANALYSIS_SLOTS.release()
+        self._handle_analyze_unlocked()
 
     def _handle_analyze_unlocked(self) -> None:
         limit = config.max_upload_bytes()
@@ -567,12 +574,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 temporary_path = temporary.name
                 remaining = length
                 while remaining:
+                    self._enforce_request_deadline()
                     chunk = self.rfile.read(min(1024 * 1024, remaining))
                     if not chunk:
                         raise CaptureError("The upload ended before Content-Length bytes arrived.", status=400)
                     temporary.write(chunk)
                     remaining -= len(chunk)
-            document = _analyze_file(temporary_path, filename)
+            if not ANALYSIS_SLOTS.acquire(blocking=False):
+                maximum = config.max_concurrent_analyses()
+                self.close_connection = True
+                self._send_json(
+                    {
+                        "ok": False,
+                        "code": "analysis_busy",
+                        "error": (
+                            "The analysis queue is full "
+                            f"({maximum} of {maximum} slot{'s' if maximum != 1 else ''} in use). "
+                            "The previous capture is still being processed. Retry shortly; "
+                            "raise ESXTOP_MAX_CONCURRENT_ANALYSES only if the host has enough memory."
+                        ),
+                    },
+                    status=429,
+                    extra_headers=[("Retry-After", "5")],
+                )
+                return
+            try:
+                document = _analyze_file(temporary_path, filename)
+            finally:
+                ANALYSIS_SLOTS.release()
             document["meta"]["processingMs"] = round((time.monotonic() - started) * 1000, 1)
             payload = _json_bytes(document)
             self._send_bytes(payload, "application/json; charset=utf-8", compress=True)
