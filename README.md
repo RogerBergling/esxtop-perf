@@ -1,3 +1,5 @@
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
+
 # ESXtop Lens
 
 **Project facts (2026-11-25):** version **1.8.5** · Python 3.10+ standard-library server + browser SPA · 55 unit tests, 285 static checks, 11 smoke tests · MIT licensed.
