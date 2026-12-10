@@ -1,6 +1,6 @@
-> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
-
 # ESXtop Lens
+
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
 
 **Project facts (2026-11-25):** version **1.8.5** · Python 3.10+ standard-library server + browser SPA · 55 unit tests, 285 static checks, 11 smoke tests · MIT licensed.
 
@@ -10,6 +10,18 @@
 **Turn a raw ESXi `esxtop` batch capture into a drillable performance diagnosis.**
 
 ESXtop Lens imports the PDH-CSV (or gzip) produced by `esxtop -b`, parses every counter, draws SVG time-series charts, applies transparent threshold rules, and explains what to check next with links to Broadcom and Yellow Bricks. It is a local-first troubleshooting workbench, not a monitoring platform.
+
+<img src="docs/esxtop-perf.svg" alt="ESXtop Lens icon" width="96" height="96">
+
+[![blog.bergling.net](https://img.shields.io/badge/blog-blog.bergling.net-21759b?logo=wordpress&logoColor=white)](https://blog.bergling.net)
+
+## Screenshots
+
+| Dark control room | Light theme |
+| --- | --- |
+| ![Overview in dark theme](docs/screenshots/overview-dark.png) | ![Overview in light theme](docs/screenshots/overview-light.png) |
+
+Both screenshots use the bundled synthetic demo capture. The demo contains intentional CPU, memory, NUMA, storage and network pressure so every state can be inspected without a real ESXi host. The dark capture shows a 1.8.4 build badge; the current application version is 1.8.5. Regenerate the capture when a browser is available.
 
 ## The easy way to get it running
 
@@ -86,14 +98,6 @@ environment:
 
 Invalid values fall back to `dark`. The default is served by `/theme.js` and
 applied before first paint, so there is no theme flash.
-
-## Screenshots
-
-| Dark control room | Light theme |
-| --- | --- |
-| ![Overview in dark theme](docs/screenshots/overview-dark.png) | ![Overview in light theme](docs/screenshots/overview-light.png) |
-
-Both screenshots use the bundled synthetic demo capture. The demo contains intentional CPU, memory, NUMA, storage and network pressure so every state can be inspected without a real ESXi host. The dark capture shows a 1.8.4 build badge; the current application version is 1.8.5. Regenerate the capture when a browser is available.
 
 ## What it does
 
