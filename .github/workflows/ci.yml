@@ -101,6 +101,7 @@ jobs:
         with:
           image-ref: esxtop-perf:ci
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true

@@ -90,6 +90,7 @@ jobs:
         with:
           image-ref: ghcr.io/rogerbergling/esxtop-perf@${{ steps.build.outputs.digest }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
