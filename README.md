@@ -241,7 +241,7 @@ There is no bundler, framework, CDN, external font or runtime dependency.
 | Series store | Temporary SQLite in `/tmp` | Lazy-load chart data without keeping the whole JSON response in browser memory |
 | Frontend | Native ES modules, HTML, CSS | No build step, no dependency drift |
 | Charts | Hand-written SVG + pointer events | No charting library, responsive and accessible |
-| Container | `python:3.12-alpine`, non-root, read-only | Small attack surface |
+| Container | `python:3.12-slim` (Debian 13), non-root, read-only | Small attack surface |
 | Delivery | GitHub Actions → GHCR, Compose | Multi-arch image publishing without Docker socket exposure |
 
 Node is not required to run the app. It is used only in CI for `node --check`.
